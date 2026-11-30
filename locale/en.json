@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "File Recycle Bin",
+    "description": "A shared trash for DSH sessions. Tracks each item's original path and source session so you can restore it by its original name."
+  }
+}

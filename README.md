@@ -1,157 +1,237 @@
-# dsh-safe-delete
+# 文件回收站（dsh-safe-delete）
 
-> Safe delete plugin for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH): move files into a trash area instead of permanent removal, with restore and purge support.
+给 [DeepSeek Harness (DSH)](https://github.com/deepseek-ai/deepseek-harness) 用的本地文件回收站：把删除变成「移入回收站」，并记录每个文件的原始路径和来源会话，随时可以按原路径恢复。
 
-> Developed by Deepseek V4 Flash 0731 with DeepSeek Harness
+DSH 会话之间共享同一个回收站，所以一个会话误删的文件，在另一个会话里也能找回来。
 
-[中文文档](./README.zh.md) · [Changelog](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [License](./LICENSE)
+## 为什么需要它
 
-## Features
+模型执行删除时通常直接调用 `rm` / `Remove-Item`，文件立即消失且无法恢复。本插件做三件事：
 
-- **Safe delete**: files and directories are moved into a trash area (`.dsh-trash/`) instead of being permanently deleted.
-- **Restore**: recover "deleted" files back to their original paths, with `rename` / `skip` / `overwrite` conflict strategies.
-- **Purge**: permanently erase trash contents — always behind an approval prompt.
-- **Delete-command hijacking**: intercepts `rm` / `Remove-Item` in bash/pwsh via the `tools/pre-execute` hook and guides the model to `safe_delete` instead. `ssh` / `scp` remote commands are **fully allowed** (not intercepted).
-- **Oversize capacity guard**: when the total target size exceeds the trash capacity (`maxSizeBytes`, default 5 GiB) — restricted (non-full-access) sessions require approval; full-access sessions need `DSH_FORCE_DELETE=1` to permanently delete, otherwise the command is blocked with guidance.
-- **Workspace-less fallback**: sessions without a workspace fall back to a global trash at `$DSH_HOME/.dsh-safe-delete-trash`.
-- **Settings card with i18n**: a configuration card in DSH Web → Settings → Plugins, fully localized (zh/en), applied live without restart.
-- **Human-friendly trash**: `files/` mirrors the original directory tree, so anyone can drag files back manually.
+1. 用 `safe_delete` 取代直接删除，文件被移动到回收站而不是销毁；
+2. 拦截常见的直接删除命令和 `apply_patch` 的删除文件操作，迫使模型走 `safe_delete`；
+3. 提供 `trash_list` / `restore` / `purge`，让「删除」变成可回退、可审计的操作。
 
-## Install
+## 功能特性
 
-```bash
-pnpm add dsh-safe-delete
+- **共享回收站**：同一个 `trashDir` 下的所有会话、所有工作区共用一份记录，`trash_list` 会标注每条记录来自哪个会话。
+- **按原路径恢复**：记录里保存绝对原始路径，`restore` 直接放回原位；父目录不存在会自动重建。
+- **同名不覆盖**：回收站内文件名带 UUID 后缀，删除同名文件不会互相覆盖；恢复时目标已存在则自动改名为 `文件名 (1).ext`。
+- **跨卷安全移动**：同盘 rename 一步完成；跨盘时先隔离原件、复制完成后再发布，失败会回滚，绝不留半截文件。
+- **长文件名兼容**：源文件名接近 255 字节上限时，自动改用 UUID 作为归档名。
+- **删除守卫**：默认拦截 `rm`、`rmdir`、`unlink`、`Remove-Item`、`del`、`erase`、`rd`，以及 `apply_patch` 里的 `*** Delete File:`。
+- **永久清理需审批**：`purge` 会向 DSH 申请批准，未获批准不会执行。
+- **设置页可视化**：在 DSH 设置里直接改回收站位置，保存后立即生效，无需重启。
+- **原子写入**：元数据先写 `.pending` 再 rename，配合文件锁，多个会话并发删除不会串号。
+
+## 安装
+
+这是一个本地插件，通过 profile 的 bundles 挂载。
+
+```sh
+# 1. 把插件目录放到 profile 的 plugins 下（示例为 share profile）
+#    <DSH_HOME>/profiles/share/plugins/local-safe-delete/
+
+# 2. 在 profile 的 package.json 里登记依赖与 bundle
+#    "dependencies": { "@local/dsh-safe-delete": "link:plugins/local-safe-delete" }
+#    "dsh": { "profile": { "bundles": [ ..., "@local/dsh-safe-delete" ] } }
+
+# 3. 重启 DSH
 ```
 
-Register the plugin in your DSH composition:
+插件自身的 `cordis.patch.yml` 会把它插入 Loader 配置树：
 
 ```yaml
-plugins:
-  dsh-safe-delete:
-    $include: node_modules/dsh-safe-delete/lib/index.js
+- insert:
+    - id: local-safe-delete
+      name: '@local/dsh-safe-delete'
 ```
 
-## Usage
+安装后无需额外配置即可使用，默认回收站位于 `$DSH_HOME/local-safe-delete-trash`。
 
-The plugin registers four agent tools:
+## 配置
 
-| Tool | Description |
-|---|---|
-| `safe_delete` | Move paths into the trash (restorable). `recursive: true` for directories; `permanent: true` to delete irreversibly (requires approval). |
-| `trash_list` | List trash entries, optionally filtered by `pattern` (`*.tmp`). |
-| `restore` | Restore entries by `ids` or `pattern` back to their original paths. `onConflict`: `rename` (default) / `skip` / `overwrite`. |
-| `purge` | Permanently delete trash entries (`ids` or `all: true`) — always requires approval. |
+在 DSH 设置中打开「文件回收站」，或直接编辑 profile 的 `cordis.patch.yml`：
 
-A system-prompt section guides the model to prefer `safe_delete` over `rm` / `Remove-Item`.
-
-### Escape hatch
-
-When `deleteHijack: block` intercepts a delete command, the model can still delete permanently on purpose:
-
-```bash
-# bash — force marker bypasses the hijack
-DSH_FORCE_DELETE=1 rm -rf node_modules
-
-# pwsh
-$env:DSH_FORCE_DELETE=1; Remove-Item -Recurse -Force node_modules
+```yaml
+- id: local-safe-delete
+  name: "@local/dsh-safe-delete"
+  config:
+    trashDir: E:\.dsh-safe-delete-trash
+    blockDeleteCommands: true
 ```
 
-Or use the structured path: `safe_delete` with `permanent: true`. Both paths still require approval — the escape hatch bypasses the trash, not the confirmation.
+| 字段 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `trashDir` | string | `$DSH_HOME/local-safe-delete-trash` | 回收站绝对路径。留空使用默认位置。必须是绝对路径；可以位于驱动器根目录下（如 `E:\xxx-trash`）。 |
+| `blockDeleteCommands` | boolean | `true` | 是否拦截直接删除命令和 `apply_patch` 删除文件操作。设为 `false` 可关闭守卫（不推荐）。 |
 
-### Remote commands are fully allowed
+`trashDir` 声明为 **volatile** 字段：保存设置时只就地刷新引用、不重新挂载插件，所以**下一次删除立即进入新位置**，不需要重启。
 
-`ssh` / `scp` remote clients are **never intercepted** — remote deletion happens on the remote host and is managed by the remote side, so the local hijack does not interfere:
+## 工具
 
-```bash
-# The following remote deletions are NOT intercepted (quoted or bare)
-ssh user@host "rm -rf /var/www"
-ssh user@host rm -rf /var/www
+### `safe_delete`
+
+把工作区内的文件或目录移入回收站。
+
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `paths` | string[] | 是 | 相对当前工作目录或绝对路径。 |
+| `recursive` | boolean | 否 | 删除目录时必须为 `true`。 |
+
+```jsonc
+// 调用
+{ "paths": ["src/old.ts", "build"], "recursive": true }
+
+// 返回
+{
+  "trashRoot": "E:\\.dsh-safe-delete-trash",
+  "entries": [
+    {
+      "id": "97c79043-956a-42a4-b858-f1936192ad76",
+      "originalPath": "E:\\proj\\src\\old.ts",
+      "workspace": "E:\\proj",
+      "deletedAt": "2026-11-27T07:50:48.129Z",
+      "sessionId": "session-...",
+      "trashPath": "E:\\.dsh-safe-delete-trash\\files\\old.97c79043-....ts"
+    }
+  ]
+}
 ```
 
-Note: any command whose text contains `ssh` / `scp` (word-boundary match) is allowed as a whole; an `ssh` word inside quotes (e.g. `echo "use ssh"`) does not count as a remote command.
+单个路径失败不会中断整批，失败项以 `{ path, error }` 返回。
 
-### Oversize capacity guard
+### `trash_list`
 
-When the total target size exceeds the trash capacity limit (`maxSizeBytes`, default 5 GiB), deletion follows a session-permission policy to protect the trash from being blown up:
+列出回收站中的条目。
 
-| Session permission | Behavior |
-|---|---|
-| Restricted (non-full-access) | Routes to **approval** (approval authorizes permanent deletion / moving to trash) |
-| Full access + `DSH_FORCE_DELETE=1` | **Allowed** (permanent delete, skips the trash) |
-| Full access without the marker | **Blocked with guidance** (use the marker, raise `maxSizeBytes`, or use `safe_delete`) |
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `sessionId` | string | 否 | 只返回该会话删除的条目。 |
 
-The `safe_delete` tool is guarded the same way: oversize targets are not silently moved into the trash — restricted sessions need approval; full-access sessions are rejected with guidance (use `permanent: true`, or adjust `maxSizeBytes`).
+返回 `{ trashRoot, currentSessionId, entries }`，按删除时间倒序。
 
-Size detection is heuristic (command-path parsing + recursive estimation); complex commands built with pipes or variables may be missed — this is not a security boundary.
+### `restore`
 
-> **Detection limitation**: the hijack is a command-text heuristic — delete commands written **inside script files** (e.g. `rm` in `clean.sh`, `Remove-Item` in `clean.ps1`, or delete APIs in Node/Python scripts) are **NOT** intercepted when the script runs, because the executed command text contains no delete keyword. The system prompt guides the model to prefer `safe_delete` and not to put deletions into scripts.
+把条目恢复到原始路径。
 
-## Trash layout
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `ids` | string[] | 是 | 要恢复的条目 ID。 |
+| `onConflict` | `"rename"` \| `"skip"` | 否 | 原路径已存在时的处理方式，默认 `rename`（改名为 `文件名 (1).ext`）；`skip` 则跳过并在结果里标注 `skipped`。 |
 
-Trash location resolution (three levels): explicit `trashDir` → workspace `.dsh-trash` → global `$DSH_HOME/.dsh-safe-delete-trash` (workspace-less sessions).
+### `purge`
 
-```
-.dsh-trash/                          # default trash root (session workspace)
-├── files/                           # human-readable: mirrors original paths
-│   ├── src/index.ts                 # first deletion
-│   ├── src/index.ts.20260813T223045 # same-name re-deletion (timestamp suffix)
-│   └── _external/<id>-<name>/       # files outside the workspace
-├── entries/<id>.json                # per-entry metadata
-├── manifest.jsonl                   # index (rebuildable from entries/)
-└── README.md                        # human instructions
-```
+永久删除条目，**需要 DSH 审批**。
 
-To recover files manually, open `files/` and drag them back — no tooling required.
+| 参数 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `ids` | string[] | 二选一 | 要永久清理的条目 ID。 |
+| `all` | boolean | 二选一 | `true` 表示清空当前回收站的全部条目（可能来自不同会话）。 |
 
-## Configuration
+审批被拒绝（或当前会话审批不可用）时返回「未获清理批准」，不做任何修改。
 
-All options are editable live in **DSH Web → Settings → Plugins → Safe Delete** (card is localized to the DSH language).
+## 回收站目录结构
 
-| Option | Type | Default | Description |
-|---|---|---|---|
-| `trashDir` | string | `''` (workspace `.dsh-trash`, or `$DSH_HOME/.dsh-safe-delete-trash` without a workspace) | Trash root; must be an absolute path when set. |
-| `retentionDays` | number | `30` | Auto-expire entries older than this; `0` disables. |
-| `maxSizeBytes` | number | `5368709120` (5 GiB) | Trash size cap; deletions whose target exceeds it trigger the capacity guard (approval/block by permission); `0` disables. |
-| `confirmThreshold` | number | `10` | Batch deletions at/above this count require approval; `0` always confirms. |
-| `restoreConflict` | enum | `rename` | Default restore conflict strategy: `rename` / `skip` / `overwrite`. |
-| `deleteHijack` | enum | `block` | Hijack delete commands in bash/pwsh: `block` / `ask` / `off` (`ssh`/`scp` remote commands always allowed). |
-| `interceptFsDelete` | boolean | `false` | Reserved: intercept future `ctx.fs` delete methods. |
-
-## Development
-
-```bash
-pnpm install       # install dependencies
-pnpm test          # run unit tests (vitest)
-pnpm lint          # run oxlint
-pnpm build         # compile host + client halves to lib/
-pnpm typecheck     # type-check both host and client builds
+```text
+<trashDir>/
+├── files/                          # 归档内容，文件名带 UUID 防止覆盖
+│   └── old.97c79043-956a-42a4-b858-f1936192ad76.ts
+└── local-entries/                  # 每条一个元数据文件
+    └── 97c79043-956a-42a4-b858-f1936192ad76.json
 ```
 
-## Project Structure
+元数据示例：
 
-```
-dsh-safe-delete/
-├── src/
-│   ├── index.ts        # plugin entry (tools, hijack, settings wiring, route install)
-│   ├── config.ts       # config schema
-│   ├── settings-route.ts # settings card backend route (GET/POST)
-│   ├── hijack.ts       # delete-command detection (tools/pre-execute)
-│   ├── approval.ts     # approval gate (ctx.approval)
-│   ├── trash/          # paths / manifest / move / ops (pure logic)
-│   ├── tools/          # safe_delete / trash_list / restore / purge
-│   └── client/         # browser half: settings card + i18n
-├── scripts/build-client.mjs  # client bundle (ModuleLoader wrapper)
-├── tests/              # unit tests (vitest)
-├── docs/design.md      # design document
-├── docs/releasing.md   # release guide (OIDC publishing)
-└── examples/           # composition examples
+```json
+{
+  "id": "97c79043-956a-42a4-b858-f1936192ad76",
+  "originalPath": "E:\\proj\\src\\old.ts",
+  "workspace": "E:\\proj",
+  "deletedAt": "2026-11-27T07:50:48.129Z",
+  "sessionId": "session-..."
+}
 ```
 
-## Releasing
+同时兼容 1.0 早期的旧布局（`local-entries/<id>/record.json` + `local-entries/<id>/data/`）：读取时会识别，恢复/清理后自动回收空目录。
 
-Releases are published automatically via GitHub Actions with npm trusted
-publishing (OIDC) — no tokens, no OTP. See [docs/releasing.md](./docs/releasing.md).
+`files/` 与 `local-entries/` 在第一次删除时自动创建。
 
-## License
+## 行为与约束
 
-[Apache-2.0](./LICENSE) © [Qintsg](https://github.com/Qintsg)
+**路径必须在当前工作区内。** `safe_delete` 和 `restore` 都会校验：路径必须位于会话的工作区根目录之内，且不能是回收站本身或位于回收站内。这样回收站不会被自己吞掉，也无法跨工作区误删。
+
+**不能操作驱动器根目录。** 主动拒绝删除 `E:\` 这类根路径。但回收站目录本身**可以**放在驱动器根下（如 `E:\.dsh-safe-delete-trash`）—— 这一点曾因 Windows 上 `mkdir('E:\')` 报 EPERM 而出过问题，现已修复并纳入回归测试。
+
+**删除目录必须显式 `recursive: true`**，避免误删整棵子树。
+
+**只读模式禁止删除。** 会话的沙箱策略为 `read-only` 时，`safe_delete` / `restore` / `purge` 直接报错。
+
+**切换回收站位置不会搬迁旧数据。** 旧条目仍留在旧目录里，`trash_list` 只看当前 `trashDir`。想找回旧条目，把 `trashDir` 改回旧路径即可，数据没有丢。
+
+**守卫覆盖的范围有限。** 它识别的是「命令位置上的删除命令」，不是完整 shell 解析。脚本内部、程序里的删除（例如 `node -e "fs.rm(...)"`）不会被拦截 —— 这是有意的取舍，守卫用来约束直白的删除调用，而不是构建沙箱。
+
+## 设置界面
+
+插件在 DSH 里提供两个入口，指向同一份配置：
+
+- **插件页**：插件 → 已安装 → 文件回收站
+- **设置页**：设置 → 文件回收站（排在「通用设置 / 模型 / 内置插件 / Agent 预设」之后）
+
+页面提供「回收站位置」输入框、「保存」和「恢复默认」。表单直接复用 DSH 官方 UI 组件的样式（`@deepseek-ai/dsh-client-ui-primitives`），外观与内置设置页一致。
+
+## 常见问题
+
+**删了同名文件会覆盖吗？**
+不会。归档名带 UUID 后缀，每条记录独立。
+
+**回收站能跨会话使用吗？**
+能。同一个 `trashDir` 下所有会话共享；`trash_list` 的每条记录都带 `sessionId`，可按会话筛选。
+
+**`purge` 报「未获清理批准」？**
+说明审批没有通过。如果当前会话关闭了审批交互（例如自动化运行），审批会被自动拒绝，此时请改用 `restore` 或手动清理目录。
+
+**改了回收站位置后，之前删的文件在哪？**
+在旧的回收站目录里。把位置改回去就能看到并恢复；两个目录不会自动合并。
+
+**为什么回收站里没有刚删的文件？**
+检查三件事：文件是否确实在工作区内、`trashDir` 是否被多个会话改过、以及当前会话是否为只读模式。
+
+## 文件结构
+
+```text
+local-safe-delete/
+├── index.js            # 插件入口：Config、删除守卫、四个工具
+├── trash.js            # 回收站实现：路径校验、移动、扫描、恢复、清理
+├── host.js             # 从 DSH 运行时（app.asar）解析官方模块
+├── client.js           # 设置界面（插件页 + 设置页共用同一组件）
+├── cordis.patch.yml    # 把插件插入 Loader 配置树
+├── locale/
+│   ├── zh.json         # 插件元信息（中文）
+│   └── en.json         # 插件元信息（英文）
+├── README.md
+└── package.json
+```
+
+`host.js` 的作用：插件的 `@deepseek-ai/*` 依赖来自 DSH 自身的 `app.asar`，插件不额外打包这些模块，而是复用 DSH 运行时里已加载的同一份实例，避免出现两份 Cordis 或两份 schema 实现。
+
+## 兼容性
+
+- 面向 DSH 0.2 系列（Web / 桌面端）。
+- `trashDir` 使用了 cordis 的 volatile 配置机制，需要 DSH 支持 `volatile` 字段（0.2 及以上）。
+- Windows 上路径校验按 `C:\` / `\\server\share` 规则；POSIX 上按 `/` 规则。
+
+## 许可
+
+私有本地插件，未发布到 npm。
+
+## 本地验证
+
+在 Node.js 22 或 24 上运行以下命令。
+
+```sh
+npm test
+npm pack --dry-run --ignore-scripts
+```
+
+测试检查插件入口、中英文元数据和回收恢复行为。GitHub CI 会在 Windows 和 Ubuntu 上执行相同命令，并校验 `v*` 标签与 `package.json` 里的版本号是否一致。

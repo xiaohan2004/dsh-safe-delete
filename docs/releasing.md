@@ -1,5 +1,7 @@
 # 发版指南（Releasing）
 
+> 当前 fork 使用私有的 JavaScript 插件包。推送 `v*` 标签会触发 CI 校验包版本和文件，GitHub Release 可从通过校验的标签创建。以下 npm 发布流程供了解上游 TypeScript 版本时参考。
+
 > 本文档说明 dsh-safe-delete 的版本管理与发布流程。
 > 发布通道：**GitHub Actions + npm trusted publishing（OIDC）**——
 > 无需 token、无需 OTP，自动生成 provenance 签名。

@@ -1,0 +1,3 @@
+- insert:
+    - id: local-safe-delete
+      name: '@local/dsh-safe-delete'

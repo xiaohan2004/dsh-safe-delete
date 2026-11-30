@@ -1,5 +1,7 @@
 # dsh-safe-delete
 
+> 这份文档记录上游 TypeScript 版。当前 fork 使用仓库根目录的 JavaScript 插件，安装和验证步骤见 [README.md](README.md)。
+
 > [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）安全删除插件：文件删除时移入回收区而非直接销毁，支持恢复与彻底清除。
 
 > 通过DeepSeek Harness使用Deepseek V4 Flash 0731开发  
