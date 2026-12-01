@@ -1,4 +1,4 @@
-# dsh-safe-delete
+# dsh-safe-delete 上游 TypeScript 版
 
 > 这份文档记录上游 TypeScript 版。当前 fork 使用仓库根目录的 JavaScript 插件，安装和验证步骤见 [README.md](README.md)。
 
@@ -6,7 +6,7 @@
 
 > 通过DeepSeek Harness使用Deepseek V4 Flash 0731开发  
 
-[English](./README.md) · [更新日志](./CHANGELOG.md) · [参与贡献](./CONTRIBUTING.md) · [开源协议](./LICENSE)
+[当前版 README](./README.md) · [更新日志](./CHANGELOG.md) · [开源协议](./LICENSE)
 
 ## 功能特性
 
@@ -140,7 +140,7 @@ pnpm build         # 编译 host 与 client 双端到 lib/
 pnpm typecheck     # 类型检查（host 与 client 双端）
 ```
 
-## 项目结构
+## 上游项目结构
 
 ```
 dsh-safe-delete/
@@ -163,7 +163,7 @@ dsh-safe-delete/
 ## 发版
 
 版本发布经 GitHub Actions + npm trusted publishing（OIDC）全自动完成——
-无需 token、无需 OTP。详见 [docs/releasing.md](./docs/releasing.md)。
+无需 token、无需 OTP。当前 JavaScript 版的发布方式见 [本仓库的发布指南](./docs/releasing.md)。
 
 ## 开源协议
 

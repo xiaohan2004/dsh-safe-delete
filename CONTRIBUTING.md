@@ -8,22 +8,14 @@
 
 ## 开发环境
 
-- Node.js `^22.19.0 || >=24.0.0`
-- pnpm `11.x`（推荐使用 [corepack](https://nodejs.org/api/corepack.html) 启用）
-
-```bash
-corepack enable
-pnpm install
-```
+使用 Node.js 22 或 24。DSH 直接加载根目录的 JavaScript 文件，测试使用 Node.js 内置测试工具，无需安装依赖。
 
 ## 常用命令
 
 | 命令             | 说明                         |
 | ---------------- | ---------------------------- |
-| `pnpm test`      | 运行单元测试（vitest）       |
-| `pnpm lint`      | 运行 oxlint 静态检查         |
-| `pnpm build`     | 编译 TypeScript 到 `lib/`    |
-| `pnpm typecheck` | 类型检查（host 与 client）   |
+| `npm test` | 运行 `tests/local-plugin.test.mjs` 中的测试 |
+| `npm pack --dry-run --ignore-scripts` | 预览安装包，核对入口、补丁和语言包 |
 
 ## 编码规范
 
@@ -31,7 +23,7 @@ pnpm install
 - 遵循 `.editorconfig`（UTF-8、LF 换行、2 空格缩进）。
 - 所有代码文件需包含文件头注释；函数使用 reStructuredText 风格注释与类型标注。
 - 单文件超过 500 行时需拆分解耦；拆分后文件过多时使用文件夹与路由整合。
-- 提交前确保 `pnpm lint && pnpm test && pnpm build` 全部通过。
+- 涉及插件行为或打包的改动，提交前运行上面的两条命令。模块职责见 [设计说明](docs/design.md)。
 
 ## 提交流程
 

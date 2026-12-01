@@ -2,9 +2,9 @@
 
 ## 获取帮助
 
-- 📖 **文档**：阅读 [README](./README.zh.md) 与 [docs/](./docs/) 目录
-- 🐛 **Bug 报告**：通过 [GitHub Issues](https://github.com/Qintsg/dsh-safe-delete/issues/new?template=bug_report.yml) 提交
-- 💡 **功能建议**：通过 [GitHub Issues](https://github.com/Qintsg/dsh-safe-delete/issues/new?template=feature_request.yml) 提交
+- 📖 **文档**：阅读当前版本的 [README](./README.md) 与 [设计说明](./docs/design.md)
+- 🐛 **Bug 报告**：通过 [GitHub Issues](https://github.com/xiaohan2004/dsh-safe-delete/issues/new?template=bug_report.yml) 提交
+- 💡 **功能建议**：通过 [GitHub Issues](https://github.com/xiaohan2004/dsh-safe-delete/issues/new?template=feature_request.yml) 提交
 - 💬 **讨论**：在 GitHub Discussions 中发起讨论（如已启用）
 
 ## 提问须知

@@ -16,9 +16,8 @@
 ## 检查清单
 
 - [ ] 代码遵循项目编码规范（文件头注释、reST 风格注释、中文注释）
-- [ ] 新增功能已补充单元测试，`pnpm test` 通过
-- [ ] `pnpm lint` 通过
-- [ ] `pnpm build` 通过
+- [ ] 插件行为改动已补充相应测试，`npm test` 通过（如涉及）
+- [ ] `npm pack --dry-run --ignore-scripts` 已核对打包文件（如涉及）
 - [ ] README / CHANGELOG 已同步更新（如涉及）
 
 ## 测试说明

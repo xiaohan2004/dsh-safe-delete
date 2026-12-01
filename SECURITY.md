@@ -2,18 +2,13 @@
 
 ## 支持的版本
 
-| 版本 | 支持状态               |
-| ---- | ---------------------- |
-| 0.1.x | ✅ 积极维护（当前）    |
-| < 0.1 | ❌ 不再维护            |
+本仓库的当前实现是 JavaScript 版 `1.0.0`。TypeScript 版本的安全问题请联系上游项目。
 
 ## 报告漏洞
 
 请**不要**公开 GitHub Issue 中披露安全漏洞。
 
-请通过以下任一渠道私下报告：
-
-- 私信项目维护者（GitHub: [Qintsg](https://github.com/Qintsg)）
+请通过 [当前 fork 的 Security 页面](https://github.com/xiaohan2004/dsh-safe-delete/security) 查看私下报告渠道。
 
 报告时请包含：
 

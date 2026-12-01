@@ -3,6 +3,15 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（SemVer）。
 
+## [1.0.0]
+
+- 使用仓库根目录的 JavaScript Host 和客户端入口。DSH 可从 GitHub 源码直接安装。
+- 同一回收站目录供多个会话共享。恢复仍需通过当前工作区的路径校验。
+- 提供可即时修改的回收站路径、删除守卫，以及通过 DSH 单次审批的永久清理。
+- 扫描时兼容早期 JavaScript 版的条目目录，并跳过损坏记录、保留归档数据。
+
+以下条目记录上游 TypeScript 版的历史。
+
 ## [0.2.1] - 2026-08-14
 
 ### 修复
