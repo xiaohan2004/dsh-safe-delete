@@ -1,6 +1,6 @@
 {
-  "name": "@local/dsh-safe-delete",
-  "version": "1.0.0",
+  "name": "dsh-safe-delete",
+  "version": "2.0.0",
   "private": true,
   "description": "DSH 会话共享的文件回收站，记录文件的原始路径和来源会话，支持恢复误删文件。",
   "type": "module",
@@ -13,7 +13,7 @@
     "locale/"
   ],
   "scripts": {
-    "test": "node --test tests/local-plugin.test.mjs"
+    "test": "node --test tests/plugin.test.mjs"
   },
   "exports": {
     ".": "./index.js",

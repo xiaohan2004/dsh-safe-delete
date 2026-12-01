@@ -1,17 +1,17 @@
 import { join } from 'node:path'
 import { hostModule } from './host.js'
-import { projectStore, prepare, trashOne, list, changeEntries } from './trash.js'
+import { defaultTrashRoot, projectStore, prepare, trashOne, list, changeEntries } from './trash.js'
 
 const { default: z } = await hostModule('@deepseek-ai/schemastery')
 const { defineTool } = await hostModule('@deepseek-ai/dsh-tools')
 const { withFileLock } = await hostModule('@deepseek-ai/dsh-atomic-write')
 const { dshHomePath } = await hostModule('@deepseek-ai/dsh-home-paths')
-const defaultTrashDir = dshHomePath('local-safe-delete-trash')
+const defaultTrashDir = await defaultTrashRoot(dshHomePath())
 const absoluteOrEmpty = process.platform === 'win32'
   ? /^(?:$|(?:[a-zA-Z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)[^\0]*)$/u
   : /^(?:$|\/[^\0]*)$/u
 
-export const name = 'local-safe-delete'
+export const name = 'dsh-safe-delete'
 export const inject = ['tools', 'systemPrompt', 'sandboxPolicy', 'workingDirectory', 'approval']
 export const Config = z.object({
   trashDir: z.string().pattern(absoluteOrEmpty).default(defaultTrashDir)
@@ -53,7 +53,7 @@ const output = {
 export function apply(ctx, config) {
   if (config.blockDeleteCommands !== false) ctx.tools.guard(deletionGuard)
   ctx.systemPrompt.section({
-    name: 'tool:local-safe-delete', order: 110,
+    name: 'tool:' + name, order: 110,
     text: 'Use safe_delete for workspace file or directory deletions, including deletions requested as a patch. Use trash_list and restore to undo them. Never delegate a deletion to a shell or script to get around this tool.',
   })
 

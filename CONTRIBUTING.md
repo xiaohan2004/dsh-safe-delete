@@ -14,7 +14,7 @@
 
 | 命令             | 说明                         |
 | ---------------- | ---------------------------- |
-| `npm test` | 运行 `tests/local-plugin.test.mjs` 中的测试 |
+| `npm test` | 运行 `tests/plugin.test.mjs` 中的测试 |
 | `npm pack --dry-run --ignore-scripts` | 预览安装包，核对入口、补丁和语言包 |
 
 ## 编码规范

@@ -4,7 +4,7 @@
 
 ## DSH 接入
 
-- `package.json` 声明 Host、Web Client、语言包和 bundle 补丁的入口。DSH 加载 `cordis.patch.yml` 时挂载 `local-safe-delete`。
+- `package.json` 声明 Host、Web Client、语言包和 bundle 补丁的入口。DSH 加载 `cordis.patch.yml` 时挂载 `dsh-safe-delete`。
 - `host.js` 从 DSH 运行时解析官方模块。桌面端优先使用 `app.asar` 内的模块。命令行入口等位置也可作为解析起点。
 - `index.js` 定义配置、注册工具守卫、提示模型使用回收站，并通过 DSH 的会话、工作目录、沙箱和审批服务执行操作。
 - `client.js` 为插件页和设置页注册同一套路径表单。通过 DSH 的 `configForms` 保存 `trashDir`，后续工具调用直接读取更新后的值。
@@ -12,8 +12,8 @@
 ## 回收、恢复与清理
 
 1. `safe_delete` 以当前工作目录解析相对路径，并按工作区根目录校验路径。它同时拒绝工作区根目录、磁盘根目录，以及会包含、触及回收站的路径。
-2. 写操作使用 `local-entries/operations` 对应的文件锁。回收时先写临时元数据，再将记录重命名为 `local-entries/<UUID>.json`，归档内容放到 `files/`。跨卷时先暂存原件，完整复制后再将副本移动到目标路径。
-3. `trash_list` 识别当前布局和早期 JavaScript 版的 `local-entries/<UUID>/record.json` 与 `data/` 布局。损坏记录和缺失归档的记录会被跳过，并保留磁盘上仍存在的数据。
+2. 新回收站的写操作使用 `entries/operations` 对应的文件锁。回收时先写临时元数据，再将记录重命名为 `entries/<UUID>.json`，归档内容放到 `files/`。跨卷时先暂存原件，完整复制后再将副本移动到目标路径。
+3. 旧回收站继续使用原来的元数据目录及文件锁。`trash_list` 也能识别早期 JavaScript 版中每个条目单独使用 `record.json` 与 `data/` 的布局。损坏记录和缺失归档的记录会被跳过，并保留磁盘上仍存在的数据。
 4. `restore` 校验原路径仍在当前工作区。冲突时可改名或跳过。归档成功移回工作区后移除对应元数据。
 5. `purge` 根据当前可识别的记录确定清理范围，向 DSH 请求单次审批，获批后在写锁内再次查找并清理这些 ID。
 

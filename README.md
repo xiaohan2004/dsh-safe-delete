@@ -32,14 +32,14 @@
 dsh plugin --profile web add "git+https://github.com/xiaohan2004/dsh-safe-delete.git"
 ```
 
-将 `web` 换成你实际使用的 profile。仓库已包含可加载的 JavaScript 文件，可以直接安装，无需指定版本、编译或另装插件依赖。DSH 的安装列表中，包名是 `@local/dsh-safe-delete`，配置项 ID 是 `local-safe-delete`。默认回收站位于 `$DSH_HOME/local-safe-delete-trash`。
+将 `web` 换成你实际使用的 profile。仓库已包含可加载的 JavaScript 文件，可以直接安装，无需指定版本、编译或另装插件依赖。包名和配置项 ID 都是 `dsh-safe-delete`。如果安装了 1.x 版，先在 DSH 里卸载旧包，再安装新版。手写过 profile 配置时，可用新 ID 保留原来的 `trashDir` 设置。
 
 ## 配置
 
 在 DSH 设置中打开「文件回收站」修改回收站路径。也可以在安装插件的 profile 下，通过 `cordis.patch.yml` 覆盖插件配置。
 
 ```yaml
-- id: local-safe-delete
+- id: dsh-safe-delete
   config:
     trashDir: E:\.dsh-safe-delete-trash
     blockDeleteCommands: true
@@ -47,7 +47,7 @@ dsh plugin --profile web add "git+https://github.com/xiaohan2004/dsh-safe-delete
 
 | 字段 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `trashDir` | string | `$DSH_HOME/local-safe-delete-trash` | 回收站绝对路径。留空使用默认位置。必须是绝对路径；可以位于驱动器根目录下（如 `E:\xxx-trash`）。 |
+| `trashDir` | string | `$DSH_HOME/dsh-safe-delete-trash` | 回收站绝对路径。留空使用默认位置。已有旧版默认回收站时，继续使用原位置。 |
 | `blockDeleteCommands` | boolean | `true` | 是否拦截常见的直接删除命令和 `apply_patch` 删除文件操作。通过 profile 配置修改。 |
 
 `trashDir` 声明为 **volatile** 字段：保存设置时只就地刷新引用、不重新挂载插件，所以**下一次删除立即进入新位置**，不需要重启。
@@ -123,7 +123,7 @@ dsh plugin --profile web add "git+https://github.com/xiaohan2004/dsh-safe-delete
 <trashDir>/
 ├── files/                          # 归档内容，文件名带 UUID 防止覆盖
 │   └── old.97c79043-956a-42a4-b858-f1936192ad76.ts
-└── local-entries/                  # 每条一个元数据文件
+└── entries/                        # 每条一个元数据文件
     └── 97c79043-956a-42a4-b858-f1936192ad76.json
 ```
 
@@ -139,9 +139,9 @@ dsh plugin --profile web add "git+https://github.com/xiaohan2004/dsh-safe-delete
 }
 ```
 
-同时兼容早期 JavaScript 版使用的 `local-entries/<id>/record.json` 与 `local-entries/<id>/data/`。扫描时会跳过损坏的元数据和缺失归档内容的记录，并保留仍在磁盘上的归档。回收站没有自动过期或容量清理。
+旧版回收站继续沿用原目录，既有记录可以直接恢复。扫描时会跳过损坏的元数据和缺失归档内容的记录，并保留仍在磁盘上的归档。回收站没有自动过期或容量清理。
 
-`files/` 与 `local-entries/` 在第一次删除时自动创建。
+`files/` 与 `entries/` 在第一次删除时自动创建。
 
 ## 行为与约束
 
@@ -195,7 +195,7 @@ dsh-safe-delete/
 ├── locale/
 │   ├── zh.json         # 插件元信息（中文）
 │   └── en.json         # 插件元信息（英文）
-├── tests/local-plugin.test.mjs # JavaScript 版的测试
+├── tests/plugin.test.mjs       # JavaScript 版的测试
 ├── docs/design.md      # 当前实现的模块和数据流
 ├── examples/           # profile 配置与工具调用示例
 └── package.json

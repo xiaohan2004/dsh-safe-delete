@@ -33,12 +33,22 @@ async function plainDir(path, create) {
   return Boolean(info)
 }
 
+export async function defaultTrashRoot(home) {
+  const legacyRoot = join(home, 'local-safe-delete-trash')
+  return await statIfPresent(join(legacyRoot, 'local-entries'))
+    ? legacyRoot
+    : join(home, 'dsh-safe-delete-trash')
+}
+
 export async function projectStore(workspace, configuredRoot) {
   if (!isAbsolute(workspace)) throw new Error('需要本地工作区的绝对路径')
   const project = await realpath(workspace)
   if (!isAbsolute(configuredRoot)) throw new Error('trashDir 必须是绝对路径')
   const root = resolve(configuredRoot)
-  return { project, root, items: join(root, 'local-entries'), files: join(root, 'files') }
+  // Existing stores keep their metadata directory and writer lock in place.
+  const legacyItems = join(root, 'local-entries')
+  const items = await statIfPresent(legacyItems) ? legacyItems : join(root, 'entries')
+  return { project, root, items, files: join(root, 'files') }
 }
 
 export async function prepare(store, create) {

@@ -1,7 +1,7 @@
 # 将此条目加入已安装插件的 profile 的 cordis.patch.yml。
-- id: local-safe-delete
+- id: dsh-safe-delete
   config:
-    # 回收站绝对路径。留空时使用 $DSH_HOME/local-safe-delete-trash。
+    # 回收站绝对路径。新安装留空时使用 $DSH_HOME/dsh-safe-delete-trash。
     # Windows 示例：'E:\.dsh-safe-delete-trash'
     trashDir: ''
     # 拦截常见的直接删除命令和 apply_patch 中的删除文件操作。

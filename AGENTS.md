@@ -26,7 +26,7 @@ npm pack --dry-run --ignore-scripts
 - 除特殊说明外，使用 UTF-8 编码、LF 换行（参见 `.editorconfig`）。
 - 所有代码文件需要有文件头注释；函数使用 reStructuredText 风格注释和类型标注。
 - 单文件超过 500 行时默认需要拆分解耦；拆分后文件过多时使用文件夹整合。
-- 当前插件的行为变更应在 `tests/local-plugin.test.mjs` 中覆盖。
+- 当前插件的行为变更应在 `tests/plugin.test.mjs` 中覆盖。
 
 ## 目录结构
 
@@ -37,7 +37,7 @@ trash.js                     # 回收、列表、恢复和清理
 client.js                    # 设置界面
 cordis.patch.yml             # DSH bundle 配置
 locale/                      # 中英文插件元数据
-tests/local-plugin.test.mjs  # 当前 JavaScript 插件的验证
+tests/plugin.test.mjs        # 当前 JavaScript 插件的验证
 .github/workflows/ci.yml     # Windows 和 Ubuntu 上的 Node 22/24 验证
 ```
 

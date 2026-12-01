@@ -1,11 +1,11 @@
 window.__ModuleLoader__.load({
-  id: '@local/dsh-safe-delete',
+  id: 'dsh-safe-delete',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     // 复用官方共享组件库：官方设置页的按钮、输入框样式都来自这里
     const ui = require('@deepseek-ai/dsh-client-ui-primitives')
-    const id = 'local-safe-delete'
+    const id = 'dsh-safe-delete'
 
     // 内置设置分区的 order：账户 -10、通用 0、模型 10、内置插件 15、Agent 预设 20。
     // 这里排在它们全部之后，避免盖过软件自带的设置页。
@@ -68,10 +68,10 @@ window.__ModuleLoader__.load({
     function useCss(ctx) {
       ctx.effect(() => {
         if (typeof document === 'undefined') return
-        const tagId = '@local/dsh-safe-delete/client.css'
+        const tagId = id + '/client.css'
         if (document.querySelector('style[data-plugin-css=' + JSON.stringify(tagId) + ']') !== null) return
         const tag = document.createElement('style')
-        tag.dataset.plugin = '@local/dsh-safe-delete'
+        tag.dataset.plugin = id
         tag.dataset.pluginCss = tagId
         tag.textContent = CSS
         document.head.appendChild(tag)
@@ -175,7 +175,7 @@ window.__ModuleLoader__.load({
         const inline = () => h(SettingsCard, { form, t })
 
         ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register(
-          { name: 'plugins.bundle.config', key: '@local/dsh-safe-delete' }, inline))
+          { name: 'plugins.bundle.config', key: id }, inline))
         ctx.slots.inject('settings.section', () => ctx.slots.register(
           { name: 'settings.section', id, order: ORDER, label: () => t('title') }, card))
       },

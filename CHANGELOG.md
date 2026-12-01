@@ -3,6 +3,11 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 规范，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)（SemVer）。
 
+## [2.0.0] - 2026-12-01
+
+- 将包名、Loader ID 和客户端入口统一为 `dsh-safe-delete`。从 1.x 升级时需要重新安装。
+- 新回收站使用 `$DSH_HOME/dsh-safe-delete-trash` 和 `entries/`。已有回收站沿用原目录，原有记录仍可恢复。
+
 ## [1.0.0]
 
 - 使用仓库根目录的 JavaScript Host 和客户端入口。DSH 可从 GitHub 源码直接安装。
